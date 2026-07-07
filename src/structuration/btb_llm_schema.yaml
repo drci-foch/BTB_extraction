@@ -1,0 +1,142 @@
+# Schema d'extraction LLM pour les BTB (biopsies transbronchiques)
+# Reimplementation de la methode decrite dans le rapport "diagnostic_performance"
+# (extraction assistee par LLM guidee par schema YAML, sans fine-tuning).
+#
+# Les anciens comptes-rendus (ARCHEMED) sont en texte libre : les champs ne sont
+# PAS etiquetes explicitement. Le LLM doit inferer chaque champ depuis la prose.
+#
+# Chaque champ a :
+#   field        : nom de colonne en sortie
+#   type         : oui_non | grade_ishlt | categoriel | texte
+#   values       : valeurs autorisees (pour grade/categoriel)
+#   description  : definition clinique guidant le LLM
+#   depends_on   : (optionnel) champ parent ; si le parent est negatif/absent,
+#                  ce champ est force a null (cascade)
+#   parent_null_values : valeurs du parent qui declenchent la mise a null
+
+meta:
+  language: fr
+  # Reponse attendue : un objet JSON par groupe, cles = field, valeurs = valeur extraite.
+  null_token: null          # valeur si l'information est absente du compte-rendu
+  # Convention binaire : "oui" si presence affirmee, "non" si explicitement absent,
+  # null si non evoque dans le texte.
+
+groups:
+
+  - name: rejet_cellulaire
+    title: "Rejet cellulaire aigu et grades ISHLT"
+    fields:
+      - field: "Infiltrat"
+        type: grade_ishlt
+        values: ["A0", "A1", "A2", "A3", "A4", "AX"]
+        description: >
+          Rejet cellulaire aigu = infiltrat mononucle perivasculaire.
+          Grade ISHLT A : A0 (absent), A1 (minime), A2 (leger), A3 (modere),
+          A4 (severe), AX (non evaluable / non gradable). Utiliser AX si des
+          infiltrats sont decrits mais non gradables faute de vaisseaux evaluables.
+      - field: "Bronchiolite Lymphocytaire"
+        type: grade_ishlt
+        values: ["B0", "B1R", "B2R", "BX"]
+        description: >
+          Bronchiolite lymphocytaire (inflammation des voies aeriennes), grade ISHLT B.
+          B0 (absente), B1R (faible grade), B2R (haut grade), BX (non evaluable,
+          absence de bronchioles analysables). Nomenclature revisee 2007.
+      - field: "Bronchiolite obliterante"
+        type: categoriel
+        values: ["C0", "C1", "CX"]
+        description: >
+          Bronchiolite obliterante / constrictive (grade ISHLT C).
+          C0 = absente (bronchioles histologiquement normales), C1 = presente,
+          CX = non evaluable. ATTENTION : ne coter C1 que si une obliteration/fibrose
+          bronchiolaire est reellement decrite, pas par simple mention du terme.
+
+  - name: rejet_humoral_c4d
+    title: "Rejet humoral - marquage C4d"
+    fields:
+      - field: "C4d realise"
+        type: oui_non
+        description: >
+          Un marquage immunohistochimique C4d a-t-il ete realise sur ce prelevement ?
+          "oui" si le C4d est mentionne comme effectue, "non" si explicitement non fait.
+      - field: "C4d distribution"
+        type: categoriel
+        values: ["negatif", "focal", "multifocal", "diffus"]
+        description: >
+          Distribution du marquage C4d sur l'endothelium des capillaires.
+          Renseigner uniquement si "C4d realise" = oui.
+        depends_on: "C4d realise"
+        parent_null_values: ["non", null]
+      - field: "C4d intensite"
+        type: categoriel
+        values: ["0", "1+", "2+", "3+"]
+        description: >
+          Intensite du marquage C4d (0 = negatif, 3+ = intense).
+          Renseigner uniquement si "C4d realise" = oui.
+        depends_on: "C4d realise"
+        parent_null_values: ["non", null]
+
+  - name: lesions_histologiques
+    title: "Lesions histologiques (presence / absence)"
+    fields:
+      - field: "Agression endoalveolaire"
+        type: oui_non
+        description: >
+          Signes d'agression endoalveolaire aigue (atteinte des pneumocytes,
+          exsudat, alteration de la paroi alveolaire).
+      - field: "Alveolite fibrineuse"
+        type: oui_non
+        description: >
+          Alveolite fibrineuse : depots de fibrine dans les espaces alveolaires.
+      - field: "Alveolite macrophagique"
+        type: oui_non
+        description: >
+          Alveolite macrophagique : accumulation de macrophages dans les espaces
+          alveolaires.
+      - field: "BALT"
+        type: oui_non
+        description: >
+          BALT (Bronchus-Associated Lymphoid Tissue) : tissu lymphoide organise
+          associe aux bronches (follicules lymphoides bronchiques).
+      - field: "Inclusions virales"
+        type: oui_non
+        description: >
+          Inclusions virales de type CMV (cytomegalovirus) : cellules a inclusions
+          nucleaires/cytoplasmiques evocatrices.
+      - field: "Dommage alveolaire diffus"
+        type: oui_non
+        description: >
+          Dommage alveolaire diffus (DAD) : membranes hyalines, phase exsudative
+          ou proliferative d'une atteinte alveolaire aigue.
+      - field: "Endotheliite"
+        type: oui_non
+        description: >
+          Endotheliite : infiltrat inflammatoire souleve/atteint l'endothelium
+          vasculaire (lymphocytes accoles a l'endothelium).
+      - field: "Granulome"
+        type: oui_non
+        description: >
+          Granulome epithelioide (avec ou sans necrose), amas de cellules
+          epithelioides et/ou cellules geantes.
+      - field: "Necrose parenchymateuse"
+        type: oui_non
+        description: >
+          Necrose du parenchyme pulmonaire (necrose ischemique ou de coagulation).
+      - field: "Plasmocytes"
+        type: oui_non
+        description: >
+          Presence significative de plasmocytes dans l'infiltrat.
+      - field: "Pneumopathie d'inhalation"
+        type: oui_non
+        description: >
+          Pneumopathie d'inhalation : materiel etranger d'inhalation, reaction a
+          corps etranger d'origine alimentaire/exogene.
+      - field: "Pneumopathie organisee"
+        type: oui_non
+        description: >
+          Lesions de pneumopathie organisee (bourgeons conjonctifs / corps de Masson
+          dans les espaces alveolaires et canaux alveolaires).
+      - field: "Thrombose vasculaire"
+        type: oui_non
+        description: >
+          Thrombose vasculaire : thrombus fibrino-cruorique ou fibrineux obstruant
+          un vaisseau.

@@ -24,15 +24,29 @@ def _env(key: str, default: str = "") -> str:
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 # -- Data directories ----------------------------------------------------------
-DATA_DIR = PROJECT_ROOT / "data"
+# DATA_DIR can be overridden via BTB_DATA_DIR (e.g. when running from a git
+# worktree where the gitignored data/ folder lives in the main checkout).
+DATA_DIR = Path(_env("BTB_DATA_DIR", str(PROJECT_ROOT / "data")))
 EXTRACT_ALL_DIR = DATA_DIR / "extract_all"
 EXTRACT_FILTERED_BTB_DIR = DATA_DIR / "extract_filter_btb"
 EXTRACT_BTB_TXT_DIR = DATA_DIR / "extract_btb_txt"
 EXTRACT_ARCHEMED_DIR = DATA_DIR / "EDS_archemed_extract"
 EXTRACT_FILTERED_BTB_DIR_ARCHEMED = DATA_DIR / "extract_filtrer_btb_archemed"
+# ARCHEMED raw per-patient text folders (EDS export: one subfolder per IPP).
+ARCHEMED_TXT_ROOT = DATA_DIR / "ARCHEMED" / "EDS_archemed_extract"
+# Destination for BTB text files filtered out of the ARCHEMED export.
+ARCHEMED_BTB_TXT_DIR = DATA_DIR / "ARCHEMED" / "btb_txt"
 
 # -- Output directory ----------------------------------------------------------
 OUTPUT_DIR = PROJECT_ROOT / "src" / "output"
+
+# -- LLM extraction (Ollama) ---------------------------------------------------
+# Methode Kinan : extraction assistee par LLM guidee par un schema YAML.
+# OLLAMA_MODEL est configurable pour permettre un benchmark entre modeles.
+OLLAMA_HOST = _env("OLLAMA_HOST", "http://localhost:11434")
+OLLAMA_MODEL = _env("OLLAMA_MODEL", "qwen3-coder:latest")
+OLLAMA_TIMEOUT = int(_env("OLLAMA_TIMEOUT", "180"))
+LLM_SCHEMA_PATH = PROJECT_ROOT / "src" / "structuration" / "btb_llm_schema.yaml"
 
 # -- Reference data ------------------------------------------------------------
 TRANSPLANTS_CSV = PROJECT_ROOT / "src" / "extraction" / "transplants.csv"
