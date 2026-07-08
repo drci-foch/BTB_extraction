@@ -184,29 +184,61 @@ def process_file(file_path: str, schema: dict, model: str) -> dict:
     return row
 
 
-def process_dir(directory: str, schema: dict, model: str, limit: int | None = None) -> pd.DataFrame:
+ID_COLS = ["Filename", "IPP", "Biopsy ID", "Nom", "Date de naissance", "Sexe",
+           "Date de prélèvement", "Modele_extraction"]
+
+
+def output_columns(schema: dict) -> list[str]:
+    return ID_COLS + schema_fields(schema)
+
+
+def process_dir(directory: str, schema: dict, model: str, limit: int | None = None,
+                checkpoint: str | None = None) -> pd.DataFrame:
+    """Extract every .txt in `directory`.
+
+    If `checkpoint` is given, each processed row is appended to that CSV
+    immediately (crash-safe) and files already present in it are skipped on
+    restart, so an interrupted run resumes instead of starting over.
+    """
     txt_files = sorted(f for f in os.listdir(directory) if f.endswith(".txt"))
     if limit:
         txt_files = txt_files[:limit]
-    log.info("LLM extraction on %d files with model %s", len(txt_files), model)
+
+    cols = output_columns(schema)
+    done: set[str] = set()
+    if checkpoint and os.path.exists(checkpoint):
+        prev = pd.read_csv(checkpoint, dtype=str)
+        done = set(prev["Filename"].dropna())
+        log.info("Resuming: %d files already in checkpoint %s", len(done), checkpoint)
+
+    todo = [f for f in txt_files if f not in done]
+    log.info("LLM extraction on %d files (of %d) with model %s", len(todo),
+             len(txt_files), model)
 
     rows = []
-    pbar = tqdm(txt_files, desc="LLM extract", unit="file")
+    pbar = tqdm(todo, desc="LLM extract", unit="file")
     for filename in pbar:
         pbar.set_postfix_str(filename[:40], refresh=False)
         try:
-            rows.append(process_file(os.path.join(directory, filename), schema, model))
+            row = process_file(os.path.join(directory, filename), schema, model)
         except Exception as e:  # noqa: BLE001 - keep the batch alive
             log.warning("Skipping %s: %s", filename, e)
+            continue
+        rows.append(row)
+        if checkpoint:
+            line = pd.DataFrame([row]).reindex(columns=cols)
+            header = not os.path.exists(checkpoint)
+            line.to_csv(checkpoint, mode="a", header=header, index=False,
+                        encoding="utf-8-sig")
 
+    # Assemble the full result. With a checkpoint, read it back (this run + prior
+    # runs); otherwise use the rows held in memory.
+    if checkpoint and os.path.exists(checkpoint):
+        df = pd.read_csv(checkpoint, dtype=str)
+        return df.reindex(columns=[c for c in cols if c in df.columns])
     if not rows:
         return pd.DataFrame()
-
-    id_cols = ["Filename", "IPP", "Biopsy ID", "Nom", "Date de naissance", "Sexe",
-               "Date de prélèvement", "Modele_extraction"]
-    cols = id_cols + schema_fields(schema)
-    cols = [c for c in cols if any(c in r for r in rows)]
-    return pd.DataFrame(rows, columns=cols)
+    return pd.DataFrame(rows, columns=[c for c in cols if any(c in r for r in rows)])
 
 
 def main(directory_path: str | None = None, model: str | None = None,
@@ -217,6 +249,8 @@ def main(directory_path: str | None = None, model: str | None = None,
     parser.add_argument("--model", default=None, help="Ollama model (default from config).")
     parser.add_argument("--limit", type=int, default=None, help="Process only the first N files.")
     parser.add_argument("--output", default=None, help="Output .xlsx path.")
+    parser.add_argument("--no-resume", action="store_true",
+                        help="Ignore any existing checkpoint and start fresh.")
     args, _ = parser.parse_known_args()
 
     directory = directory_path or args.directory_path or str(ARCHEMED_BTB_TXT_DIR)
@@ -231,14 +265,20 @@ def main(directory_path: str | None = None, model: str | None = None,
             "and check OLLAMA_HOST."
         )
 
-    schema = load_schema()
-    df = process_dir(directory, schema, model, limit=limit)
-    for col in df.select_dtypes(include=["object"]).columns:
-        df[col] = df[col].apply(remove_illegal_chars)
-
     os.makedirs(str(OUTPUT_DIR), exist_ok=True)
     safe_model = model.replace(":", "_").replace("/", "_")
     out = args.output or str(OUTPUT_DIR / f"BTB_llm_{safe_model}.xlsx")
+    # Crash-safe checkpoint next to the output; each row is flushed as it is
+    # produced so an interrupted run can resume instead of restarting.
+    checkpoint = os.path.splitext(out)[0] + ".checkpoint.csv"
+    if args.no_resume and os.path.exists(checkpoint):
+        os.remove(checkpoint)
+
+    schema = load_schema()
+    df = process_dir(directory, schema, model, limit=limit, checkpoint=checkpoint)
+    for col in df.select_dtypes(include=["object"]).columns:
+        df[col] = df[col].apply(remove_illegal_chars)
+
     df.to_excel(out, index=False)
     log.info("LLM extraction complete: %s (%d rows)", out, len(df))
     return df
