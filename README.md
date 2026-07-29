@@ -135,6 +135,22 @@ Variables `.env` : `OLLAMA_HOST` (defaut `http://localhost:11434`),
 Pre-requis : [Ollama](https://ollama.com) installe et lance (`ollama serve`), avec
 le modele voulu (`ollama pull gemma3:12b`).
 
+## Evaluation du protocole (vs annotations manuelles)
+
+Le protocole LLM peut etre evalue contre un jeu d'annotations manuelles (Antoine
+Roux). L'appariement se fait sur le numero d'anatomopathologie
+(`Biopsy ID` <-> `N sans P`), avec homogeneisation des conventions
+(`0/1` d'Antoine vs `oui/non/null` du protocole).
+
+```bash
+python -m src.structuration.evaluate_vs_annotations src/output/BTB_llm_eval_*.xlsx
+```
+
+Sortie : rapport `src/output/evaluation_antoine/evaluation_report.xlsx` (metriques
+par item : accuracy, kappa de Cohen, sensibilite/specificite, matrice 2x2, grade
+exact) + synthese visuelle `docs/evaluation_dashboard.html`. Methodologie et
+resultats detailles : [`docs/protocol_evaluation.md`](docs/protocol_evaluation.md).
+
 ## Configuration
 
 Les credentials de base de donnees et les chemins sont geres via :
