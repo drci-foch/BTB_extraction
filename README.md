@@ -89,6 +89,8 @@ python run_pipeline.py --list
 | Etape | Description |
 |-------|-------------|
 | `extract_archemed` | Extraction depuis la BDD ARCHEMED (PostgreSQL) |
+| `filter_btb_archemed` | Filtre les .txt ARCHEMED pour ne garder que les BTB |
+| `extract_btb_llm` | Extraction des BTB anciens (texte libre) assistee par LLM |
 
 ### Lancer un script individuellement
 
@@ -97,6 +99,57 @@ python -m src.structuration.extract_btb <dossier_txt>
 python -m src.structuration.clean_btb
 python -m src.structuration.verify
 ```
+
+## Extraction LLM des anciens BTB (methode Kinan)
+
+Les comptes-rendus **anciens** (ARCHEMED, avant le modele standardise) sont en
+**texte libre** : la pipeline regex ne s'y applique pas. On utilise a la place une
+extraction **assistee par LLM local (Ollama)** guidee par un schema YAML, telle que
+decrite dans le rapport `diagnostic_performance` (aucun fine-tuning).
+
+- **Schema** : `src/structuration/btb_llm_schema.yaml` (champs, valeurs autorisees,
+  descriptions cliniques, regles de cascade).
+- **Extraction** : `src/structuration/extract_btb_llm.py` — identite patient par regex,
+  lesions histologiques inferees par le LLM ; validation + cascade post-extraction.
+- **Client** : `src/structuration/llm_client.py` (API HTTP Ollama, mode JSON, temp=0).
+- **Benchmark** : `src/structuration/benchmark_llm.py` — compare plusieurs modeles
+  (accord inter-modeles : kappa de Cohen + accord brut par champ).
+
+```bash
+# 1) Filtrer les BTB parmi l'export ARCHEMED
+python run_pipeline.py --steps filter_btb_archemed
+
+# 2) Extraction LLM (modele configurable via OLLAMA_MODEL ou --model)
+python -m src.structuration.extract_btb_llm data/ARCHEMED/btb_txt --model gemma3:12b
+
+# 3) Benchmark de modeles sur un echantillon
+python -m src.structuration.benchmark_llm data/ARCHEMED/btb_txt \
+    --models qwen3-coder:latest gemma3:12b phi4 qwen2.5:7b --limit 30
+```
+
+Variables `.env` : `OLLAMA_HOST` (defaut `http://localhost:11434`),
+`OLLAMA_MODEL` (defaut `qwen3-coder:latest`), `OLLAMA_TIMEOUT`, `BTB_DATA_DIR`
+(pour pointer `data/` en dehors du repo, ex. depuis un worktree). Sortie :
+`src/output/BTB_llm_<modele>.xlsx`.
+
+Pre-requis : [Ollama](https://ollama.com) installe et lance (`ollama serve`), avec
+le modele voulu (`ollama pull gemma3:12b`).
+
+## Evaluation du protocole (vs annotations manuelles)
+
+Le protocole LLM peut etre evalue contre un jeu d'annotations manuelles (Antoine
+Roux). L'appariement se fait sur le numero d'anatomopathologie
+(`Biopsy ID` <-> `N sans P`), avec homogeneisation des conventions
+(`0/1` d'Antoine vs `oui/non/null` du protocole).
+
+```bash
+python -m src.structuration.evaluate_vs_annotations src/output/BTB_llm_eval_*.xlsx
+```
+
+Sortie : rapport `src/output/evaluation_antoine/evaluation_report.xlsx` (metriques
+par item : accuracy, kappa de Cohen, sensibilite/specificite, matrice 2x2, grade
+exact) + synthese visuelle `docs/evaluation_dashboard.html`. Methodologie et
+resultats detailles : [`docs/protocol_evaluation.md`](docs/protocol_evaluation.md).
 
 ## Configuration
 

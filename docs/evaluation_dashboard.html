@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Évaluation protocole BTB — LLM vs annotations</title>
+<style>
+:root{--bg:#f6f7f9;--surface:#ffffff;--ink:#1a1d23;--ink2:#4a5160;--muted:#7a828f;--line:#e4e7ec;--accent:#177a43;}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1216;--surface:#171b21;--ink:#eaecef;--ink2:#aab2bf;--muted:#7e8794;--line:#262b33;--accent:#4cc07e;}}
+:root[data-theme=dark]{--bg:#0f1216;--surface:#171b21;--ink:#eaecef;--ink2:#aab2bf;--muted:#7e8794;--line:#262b33;--accent:#4cc07e;}
+:root[data-theme=light]{--bg:#f6f7f9;--surface:#ffffff;--ink:#1a1d23;--ink2:#4a5160;--muted:#7a828f;--line:#e4e7ec;--accent:#177a43;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1040px;margin:0 auto;padding:32px 20px 64px}
+header h1{font-size:24px;margin:0 0 6px;letter-spacing:-.01em}
+header p{margin:0;color:var(--ink2);max-width:70ch}
+.meta{display:flex;gap:22px;flex-wrap:wrap;margin:16px 0 30px;padding:14px 18px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.meta div{display:flex;flex-direction:column}
+.meta b{font-size:20px}.meta small{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:34px 0 14px;font-weight:600}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.mname{font-weight:650;font-size:16px}
+.badge{font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:20px;letter-spacing:.02em}
+.b1{background:rgba(23,122,67,.15);color:var(--accent)}
+.b2{background:rgba(58,110,220,.16);color:#5a86e6}
+.kpi{display:flex;align-items:baseline;gap:10px;margin:2px 0 14px}
+.kv{font-size:38px;font-weight:700;line-height:1;letter-spacing:-.02em}
+.kl{color:var(--muted);font-size:13px}
+.subs{display:flex;gap:16px;border-top:1px solid var(--line);padding-top:12px}
+.subs span{font-weight:650;font-size:15px}.subs label{display:block;color:var(--muted);font-size:11px;margin-top:1px}
+.tablewrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:6px}
+table.hm{border-collapse:separate;border-spacing:3px;width:100%}
+table.hm th.colh{font-size:12px;color:var(--ink2);font-weight:600;padding:8px 6px;text-align:center;white-space:nowrap}
+table.hm th.rowh{font-size:13px;color:var(--ink);font-weight:500;text-align:left;padding:6px 12px 6px 8px;white-space:nowrap}
+td.cell{text-align:center;font-variant-numeric:tabular-nums;font-weight:650;font-size:14px;padding:11px 8px;border-radius:7px;min-width:78px;cursor:default}
+.legend{display:flex;gap:16px;flex-wrap:wrap;margin:12px 2px 0;color:var(--ink2);font-size:12.5px}
+.lg{display:inline-flex;align-items:center;gap:6px}
+.lg i{width:14px;height:14px;border-radius:4px;display:inline-block}
+table.gr{border-collapse:collapse;width:100%;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+table.gr th,table.gr td{padding:11px 14px;text-align:center;font-variant-numeric:tabular-nums;border-bottom:1px solid var(--line)}
+table.gr thead th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:600}
+table.gr tbody th{text-align:left;font-weight:600}
+table.gr tr:last-child td,table.gr tr:last-child th{border-bottom:none}
+.grp{font-size:11px;color:var(--muted);font-weight:600;background:var(--bg)}
+.notes{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:10px;padding:16px 20px;margin-top:14px}
+.notes ul{margin:8px 0 0;padding-left:18px;color:var(--ink2)}.notes li{margin:5px 0}
+.notes b{color:var(--ink)}
+footer{margin-top:36px;color:var(--muted);font-size:12px;text-align:center}
+</style></head><body><div class="wrap">
+<header>
+<h1>Évaluation du protocole d'extraction LLM des BTB</h1>
+<p>Comparaison des sorties du protocole (extraction assistée par LLM, guidée par schéma)
+face aux annotations manuelles d'Antoine Roux. Appariement sur le numéro d'anatomopathologie
+(<code>Biopsy ID</code> ↔ <code>N sans P</code>). Métrique de référence : le κ de Cohen
+(l'accuracy est gonflée par la rareté des items).</p>
+</header>
+<div class="meta">
+<div><b>208</b><small>CR appariés</small></div>
+<div><b>16</b><small>items comparés</small></div>
+<div><b>3</b><small>modèles LLM</small></div>
+<div><b>null → 0</b><small>non mentionné = absent</small></div>
+</div>
+
+<h2>Modèles — vue d'ensemble</h2>
+<div class="cards">
+      <div class="card">
+        <div class="card-h"><span class="mname">phi4</span><span class="badge b1">κ global #1</span></div>
+        <div class="kpi"><span class="kv">0.481</span><span class="kl">κ moyen</span></div>
+        <div class="subs">
+          <div><span>95.2%</span><label>accuracy moy.</label></div>
+          <div><span>92.8%</span><label>grade A exact</label></div>
+          <div><span>87.5%</span><label>grade B exact</label></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h"><span class="mname">qwen3-coder:latest</span><span class="badge b2">grades ISHLT #1</span></div>
+        <div class="kpi"><span class="kv">0.451</span><span class="kl">κ moyen</span></div>
+        <div class="subs">
+          <div><span>95.0%</span><label>accuracy moy.</label></div>
+          <div><span>95.7%</span><label>grade A exact</label></div>
+          <div><span>93.3%</span><label>grade B exact</label></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h"><span class="mname">gemma3:12b</span></div>
+        <div class="kpi"><span class="kv">0.420</span><span class="kl">κ moyen</span></div>
+        <div class="subs">
+          <div><span>92.8%</span><label>accuracy moy.</label></div>
+          <div><span>80.3%</span><label>grade A exact</label></div>
+          <div><span>86.5%</span><label>grade B exact</label></div>
+        </div>
+      </div></div>
+
+<h2>Accord par item et par modèle (κ de Cohen)</h2>
+<div class="tablewrap">
+<table class="hm"><thead><tr><th class="rowh"></th><th class="colh">phi4</th><th class="colh">qwen3-coder:latest</th><th class="colh">gemma3:12b</th></tr></thead>
+<tbody><tr><th class="rowh">Dommage alvéolaire diffus</th><td class="cell" style="background:#177a43;color:#ffffff" title="Dommage alvéolaire diffus — phi4&#10;κ = 1.000 (Presque parfait)&#10;accuracy = 100.0%  (n=208)&#10;prévalence Antoine = 1.0%  |  LLM = 1.0%">1.00</td><td class="cell" style="background:#2f9e5c;color:#ffffff" title="Dommage alvéolaire diffus — qwen3-coder:latest&#10;κ = 0.798 (Fort)&#10;accuracy = 99.5%  (n=208)&#10;prévalence Antoine = 1.0%  |  LLM = 1.4%">0.80</td><td class="cell" style="background:#2f9e5c;color:#ffffff" title="Dommage alvéolaire diffus — gemma3:12b&#10;κ = 0.798 (Fort)&#10;accuracy = 99.5%  (n=208)&#10;prévalence Antoine = 1.0%  |  LLM = 1.4%">0.80</td></tr><tr><th class="rowh">Alvéolite fibrineuse</th><td class="cell" style="background:#177a43;color:#ffffff" title="Alvéolite fibrineuse — phi4&#10;κ = 0.823 (Presque parfait)&#10;accuracy = 95.7%  (n=208)&#10;prévalence Antoine = 12.5%  |  LLM = 15.9%">0.82</td><td class="cell" style="background:#177a43;color:#ffffff" title="Alvéolite fibrineuse — qwen3-coder:latest&#10;κ = 0.806 (Presque parfait)&#10;accuracy = 95.2%  (n=208)&#10;prévalence Antoine = 12.5%  |  LLM = 16.3%">0.81</td><td class="cell" style="background:#177a43;color:#ffffff" title="Alvéolite fibrineuse — gemma3:12b&#10;κ = 0.898 (Presque parfait)&#10;accuracy = 97.6%  (n=208)&#10;prévalence Antoine = 12.5%  |  LLM = 14.9%">0.90</td></tr><tr><th class="rowh">Infiltrat (rejet A)</th><td class="cell" style="background:#177a43;color:#ffffff" title="Infiltrat (rejet A) — phi4&#10;κ = 0.807 (Presque parfait)&#10;accuracy = 97.0%  (n=202)&#10;prévalence Antoine = 15.3%  |  LLM = 18.3%">0.81</td><td class="cell" style="background:#177a43;color:#ffffff" title="Infiltrat (rejet A) — qwen3-coder:latest&#10;κ = 0.907 (Presque parfait)&#10;accuracy = 98.1%  (n=207)&#10;prévalence Antoine = 15.0%  |  LLM = 15.0%">0.91</td><td class="cell" style="background:#68bd84;color:#0c2a17" title="Infiltrat (rejet A) — gemma3:12b&#10;κ = 0.565 (Modéré)&#10;accuracy = 84.5%  (n=207)&#10;prévalence Antoine = 15.0%  |  LLM = 30.4%">0.57</td></tr><tr><th class="rowh">Granulome</th><td class="cell" style="background:#2f9e5c;color:#ffffff" title="Granulome — phi4&#10;κ = 0.745 (Fort)&#10;accuracy = 99.0%  (n=208)&#10;prévalence Antoine = 1.9%  |  LLM = 1.9%">0.75</td><td class="cell" style="background:#2f9e5c;color:#ffffff" title="Granulome — qwen3-coder:latest&#10;κ = 0.745 (Fort)&#10;accuracy = 99.0%  (n=208)&#10;prévalence Antoine = 1.9%  |  LLM = 1.9%">0.75</td><td class="cell" style="background:#2f9e5c;color:#ffffff" title="Granulome — gemma3:12b&#10;κ = 0.745 (Fort)&#10;accuracy = 99.0%  (n=208)&#10;prévalence Antoine = 1.9%  |  LLM = 1.9%">0.75</td></tr><tr><th class="rowh">Pneumopathie d'inhalation</th><td class="cell" style="background:#2f9e5c;color:#ffffff" title="Pneumopathie d'inhalation — phi4&#10;κ = 0.798 (Fort)&#10;accuracy = 99.5%  (n=208)&#10;prévalence Antoine = 1.4%  |  LLM = 1.0%">0.80</td><td class="cell" style="background:#2f9e5c;color:#ffffff" title="Pneumopathie d'inhalation — qwen3-coder:latest&#10;κ = 0.660 (Fort)&#10;accuracy = 98.6%  (n=208)&#10;prévalence Antoine = 1.4%  |  LLM = 2.9%">0.66</td><td class="cell" style="background:#68bd84;color:#0c2a17" title="Pneumopathie d'inhalation — gemma3:12b&#10;κ = 0.496 (Modéré)&#10;accuracy = 99.0%  (n=208)&#10;prévalence Antoine = 1.4%  |  LLM = 0.5%">0.50</td></tr><tr><th class="rowh">Pneumopathie organisée</th><td class="cell" style="background:#68bd84;color:#0c2a17" title="Pneumopathie organisée — phi4&#10;κ = 0.566 (Modéré)&#10;accuracy = 90.9%  (n=208)&#10;prévalence Antoine = 15.4%  |  LLM = 8.2%">0.57</td><td class="cell" style="background:#2f9e5c;color:#ffffff" title="Pneumopathie organisée — qwen3-coder:latest&#10;κ = 0.668 (Fort)&#10;accuracy = 92.8%  (n=208)&#10;prévalence Antoine = 15.4%  |  LLM = 9.1%">0.67</td><td class="cell" style="background:#2f9e5c;color:#ffffff" title="Pneumopathie organisée — gemma3:12b&#10;κ = 0.607 (Fort)&#10;accuracy = 91.3%  (n=208)&#10;prévalence Antoine = 15.4%  |  LLM = 9.6%">0.61</td></tr><tr><th class="rowh">Thrombose vasculaire</th><td class="cell" style="background:#2f9e5c;color:#ffffff" title="Thrombose vasculaire — phi4&#10;κ = 0.665 (Fort)&#10;accuracy = 99.5%  (n=208)&#10;prévalence Antoine = 0.5%  |  LLM = 1.0%">0.66</td><td class="cell" style="background:#68bd84;color:#0c2a17" title="Thrombose vasculaire — qwen3-coder:latest&#10;κ = 0.496 (Modéré)&#10;accuracy = 99.0%  (n=208)&#10;prévalence Antoine = 0.5%  |  LLM = 1.4%">0.50</td><td class="cell" style="background:#2f9e5c;color:#ffffff" title="Thrombose vasculaire — gemma3:12b&#10;κ = 0.665 (Fort)&#10;accuracy = 99.5%  (n=208)&#10;prévalence Antoine = 0.5%  |  LLM = 1.0%">0.66</td></tr><tr><th class="rowh">Nécrose parenchymateuse</th><td class="cell" style="background:#2f9e5c;color:#ffffff" title="Nécrose parenchymateuse — phi4&#10;κ = 0.665 (Fort)&#10;accuracy = 99.5%  (n=208)&#10;prévalence Antoine = 0.5%  |  LLM = 1.0%">0.66</td><td class="cell" style="background:#a9d6b6;color:#12351f" title="Nécrose parenchymateuse — qwen3-coder:latest&#10;κ = 0.395 (Passable)&#10;accuracy = 98.6%  (n=208)&#10;prévalence Antoine = 0.5%  |  LLM = 1.9%">0.40</td><td class="cell" style="background:#68bd84;color:#0c2a17" title="Nécrose parenchymateuse — gemma3:12b&#10;κ = 0.496 (Modéré)&#10;accuracy = 99.0%  (n=208)&#10;prévalence Antoine = 0.5%  |  LLM = 1.4%">0.50</td></tr><tr><th class="rowh">Endothélite</th><td class="cell" style="background:#68bd84;color:#0c2a17" title="Endothélite — phi4&#10;κ = 0.583 (Modéré)&#10;accuracy = 96.2%  (n=208)&#10;prévalence Antoine = 2.9%  |  LLM = 6.7%">0.58</td><td class="cell" style="background:#68bd84;color:#0c2a17" title="Endothélite — qwen3-coder:latest&#10;κ = 0.456 (Modéré)&#10;accuracy = 93.8%  (n=208)&#10;prévalence Antoine = 2.9%  |  LLM = 9.1%">0.46</td><td class="cell" style="background:#68bd84;color:#0c2a17" title="Endothélite — gemma3:12b&#10;κ = 0.456 (Modéré)&#10;accuracy = 93.8%  (n=208)&#10;prévalence Antoine = 2.9%  |  LLM = 9.1%">0.46</td></tr><tr><th class="rowh">Alvéolite macrophagique</th><td class="cell" style="background:#a9d6b6;color:#12351f" title="Alvéolite macrophagique — phi4&#10;κ = 0.324 (Passable)&#10;accuracy = 67.8%  (n=208)&#10;prévalence Antoine = 15.4%  |  LLM = 46.6%">0.32</td><td class="cell" style="background:#68bd84;color:#0c2a17" title="Alvéolite macrophagique — qwen3-coder:latest&#10;κ = 0.428 (Modéré)&#10;accuracy = 76.0%  (n=208)&#10;prévalence Antoine = 15.4%  |  LLM = 38.5%">0.43</td><td class="cell" style="background:#a9d6b6;color:#12351f" title="Alvéolite macrophagique — gemma3:12b&#10;κ = 0.212 (Passable)&#10;accuracy = 54.8%  (n=208)&#10;prévalence Antoine = 15.4%  |  LLM = 60.6%">0.21</td></tr><tr><th class="rowh">Plasmocytes</th><td class="cell" style="background:#a9d6b6;color:#12351f" title="Plasmocytes — phi4&#10;κ = 0.328 (Passable)&#10;accuracy = 98.1%  (n=208)&#10;prévalence Antoine = 0.5%  |  LLM = 2.4%">0.33</td><td class="cell" style="background:#a9d6b6;color:#12351f" title="Plasmocytes — qwen3-coder:latest&#10;κ = 0.280 (Passable)&#10;accuracy = 97.6%  (n=208)&#10;prévalence Antoine = 0.5%  |  LLM = 2.9%">0.28</td><td class="cell" style="background:#a9d6b6;color:#12351f" title="Plasmocytes — gemma3:12b&#10;κ = 0.280 (Passable)&#10;accuracy = 97.6%  (n=208)&#10;prévalence Antoine = 0.5%  |  LLM = 2.9%">0.28</td></tr><tr><th class="rowh">Bronchiolite lympho. (B)</th><td class="cell" style="background:#a9d6b6;color:#12351f" title="Bronchiolite lympho. (B) — phi4&#10;κ = 0.267 (Passable)&#10;accuracy = 98.3%  (n=175)&#10;prévalence Antoine = 1.1%  |  LLM = 2.9%">0.27</td><td class="cell" style="background:#a9d6b6;color:#12351f" title="Bronchiolite lympho. (B) — qwen3-coder:latest&#10;κ = 0.384 (Passable)&#10;accuracy = 100.0%  (n=168)&#10;prévalence Antoine = 1.2%  |  LLM = 1.2%">0.38</td><td class="cell" style="background:#a9d6b6;color:#12351f" title="Bronchiolite lympho. (B) — gemma3:12b&#10;κ = 0.223 (Passable)&#10;accuracy = 100.0%  (n=175)&#10;prévalence Antoine = 1.1%  |  LLM = 1.1%">0.22</td></tr><tr><th class="rowh">BALT</th><td class="cell" style="background:#dcebe0;color:#14351f" title="BALT — phi4&#10;κ = 0.145 (Faible)&#10;accuracy = 90.4%  (n=208)&#10;prévalence Antoine = 1.4%  |  LLM = 10.1%">0.15</td><td class="cell" style="background:#dcebe0;color:#14351f" title="BALT — qwen3-coder:latest&#10;κ = 0.144 (Faible)&#10;accuracy = 85.6%  (n=208)&#10;prévalence Antoine = 1.4%  |  LLM = 15.9%">0.14</td><td class="cell" style="background:#dcebe0;color:#14351f" title="BALT — gemma3:12b&#10;κ = 0.139 (Faible)&#10;accuracy = 85.1%  (n=208)&#10;prévalence Antoine = 1.4%  |  LLM = 16.3%">0.14</td></tr><tr><th class="rowh">Agression endoalvéolaire</th><td class="cell" style="background:#8b93a1;color:#ffffff" title="Agression endoalvéolaire — phi4&#10;κ = -0.016 (Nul / aléatoire)&#10;accuracy = 95.2%  (n=208)&#10;prévalence Antoine = 3.8%  |  LLM = 1.0%">-0.02</td><td class="cell" style="background:#dcebe0;color:#14351f" title="Agression endoalvéolaire — qwen3-coder:latest&#10;κ = 0.056 (Faible)&#10;accuracy = 91.3%  (n=208)&#10;prévalence Antoine = 3.8%  |  LLM = 5.8%">0.06</td><td class="cell" style="background:#dcebe0;color:#14351f" title="Agression endoalvéolaire — gemma3:12b&#10;κ = 0.145 (Faible)&#10;accuracy = 88.0%  (n=208)&#10;prévalence Antoine = 3.8%  |  LLM = 11.1%">0.14</td></tr><tr><th class="rowh">Inclusions virales (CMV)</th><td class="cell" style="background:#8b93a1;color:#ffffff" title="Inclusions virales (CMV) — phi4&#10;κ = 0.000 (Nul / aléatoire)&#10;accuracy = 99.5%  (n=192)&#10;prévalence Antoine = 0.5%  |  LLM = 0.0%">0.00</td><td class="cell" style="background:#8b93a1;color:#ffffff" title="Inclusions virales (CMV) — qwen3-coder:latest&#10;κ = 0.000 (Nul / aléatoire)&#10;accuracy = 99.5%  (n=192)&#10;prévalence Antoine = 0.5%  |  LLM = 0.0%">0.00</td><td class="cell" style="background:#8b93a1;color:#ffffff" title="Inclusions virales (CMV) — gemma3:12b&#10;κ = 0.000 (Nul / aléatoire)&#10;accuracy = 99.5%  (n=192)&#10;prévalence Antoine = 0.5%  |  LLM = 0.0%">0.00</td></tr><tr><th class="rowh">Bronchiolite oblitérante (C)</th><td class="cell" style="background:#8b93a1;color:#ffffff" title="Bronchiolite oblitérante (C) — phi4&#10;κ = 0.000 (Nul / aléatoire)&#10;accuracy = 96.6%  (n=208)&#10;prévalence Antoine = 3.4%  |  LLM = 0.0%">0.00</td><td class="cell" style="background:#8b93a1;color:#ffffff" title="Bronchiolite oblitérante (C) — qwen3-coder:latest&#10;κ = -0.008 (Nul / aléatoire)&#10;accuracy = 96.2%  (n=208)&#10;prévalence Antoine = 3.4%  |  LLM = 0.5%">-0.01</td><td class="cell" style="background:#8b93a1;color:#ffffff" title="Bronchiolite oblitérante (C) — gemma3:12b&#10;κ = 0.000 (Nul / aléatoire)&#10;accuracy = 96.6%  (n=208)&#10;prévalence Antoine = 3.4%  |  LLM = 0.0%">0.00</td></tr></tbody></table>
+</div>
+<div class="legend"><span class="lg"><i style="background:#8b93a1"></i>Nul / aléatoire</span><span class="lg"><i style="background:#dcebe0"></i>Faible</span><span class="lg"><i style="background:#a9d6b6"></i>Passable</span><span class="lg"><i style="background:#68bd84"></i>Modéré</span><span class="lg"><i style="background:#2f9e5c"></i>Fort</span><span class="lg"><i style="background:#177a43"></i>Presque parfait</span></div>
+
+<h2>Grades ISHLT — accord sur le grade exact</h2>
+<table class="gr">
+<thead><tr><th></th><th>Infiltrat A — acc</th><th>Infiltrat A — κ</th><th>Bronchiolite B — acc</th><th>Bronchiolite B — κ</th></tr></thead>
+<tbody><tr><th>phi4</th><td>92.8%</td><td>0.762</td><td>87.5%</td><td>0.451</td></tr><tr><th>qwen3-coder:latest</th><td>95.7%</td><td>0.835</td><td>93.3%</td><td>0.765</td></tr><tr><th>gemma3:12b</th><td>80.3%</td><td>0.479</td><td>86.5%</td><td>0.326</td></tr></tbody></table>
+
+<h2>Notes de méthode</h2>
+<div class="notes"><ul>
+<li><b>null = 0 (absent)</b> : quand le CR ne mentionne pas un item, le protocole renvoie null, homogénéisé en 0 pour coller à la convention d'Antoine (0 = pas d'item).</li>
+<li><b>Grades A/B</b> : accord sur le grade ISHLT exact (nomenclature normalisée, B1R→B1, BNSP→BX) ; les grades non évaluables (AX/BX) sont exclus du calcul binarisé.</li>
+<li><b>Bronchiolite oblitérante</b> présente ssi le LLM code C1 ; le protocole ne l'émet quasiment jamais → sous-détection (à revoir avec Antoine).</li>
+<li><b>Alvéolite macrophagique</b> : fort sur-appel du LLM (prévalence &gt;&gt; Antoine) — probable désaccord de définition.</li>
+<li>Cases vides d'Antoine = annotation manquante (exclusion par paire). Items sans équivalent : C4d (LLM seul) ; infiltrat interstitiel, capillarite, fibrose interstitielle, hyperplasie pneumocytaire, membrane hyaline, éosinophiles (Antoine seul).</li>
+</ul></div>
+
+<footer>Généré par <code>src/structuration/evaluate_vs_annotations.py</code> — projet BTB_extraction.</footer>
+</div></body></html>

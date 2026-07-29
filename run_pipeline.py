@@ -30,6 +30,16 @@ EXTRA_STEPS = {
         "main",
     ),
     "clean_lba": ("Nettoyage LBA", "src.structuration.clean_lba", "main"),
+    "filter_btb_archemed": (
+        "Filtrage BTB des txt ARCHEMED",
+        "src.extraction.filter_btb_archemed",
+        "main",
+    ),
+    "extract_btb_llm": (
+        "Extraction BTB assistee par LLM (Ollama)",
+        "src.structuration.extract_btb_llm",
+        "main",
+    ),
 }
 
 ALL_STEPS = {**EXTRA_STEPS, **STEPS}
